@@ -26,6 +26,7 @@ Clicking a video icon in a Mattermost channel posts a message that invites team 
 - Use a `/jitsi settings` command to configure user preferences, including
     - whether Jitsi meetings appear as a floating window inside Mattermost or in a separate window
     - how meeting names are generated
+- Ring when someone else starts a meeting, like a phone call (desktop and web apps). See [Ring](#ring).
 
 The plugin has been tested on Chrome, Firefox and the Mattermost Desktop Apps.
 
@@ -52,7 +53,30 @@ Go to **System Console > Plugins > Jitsi** and set the following values:
 
   - Defaults to using random English words in title case, but you can also use a UUID as the meeting link, or the team and channel name where the Jitsi meeting is created. You can also allow the user to choose the meeting name each time by default.
 
+6. **Ring when a meeting starts**: When **true** (default), the desktop and web apps ring when someone else starts a meeting. See [Ring](#ring) for the related settings.
+
 You're all set! To test it, go to any Mattermost channel and click the video icon in the channel header to start a new Jitsi meeting.
+
+## Ring
+
+When someone else starts a meeting, the desktop and web apps ring, like a phone call:
+
+- **Direct and group messages, and channels with at most _Ring in channels with at most this many members_ members** (default 50): a ringtone every 3 seconds until the user opens the meeting or the ring duration passes (**Ring duration (seconds)**, default 60). Opening the conversation does not stop it: the user may read the chat without joining.
+- **Larger channels**: a single short chime.
+- **Silent** for the user's own meetings, in Do Not Disturb and Out of Office status, in muted channels, for users listed in **Users who never hear the ring** (e.g. video conference room accounts that receive meeting links in advance) and for meetings posted by accounts listed in **Accounts whose meetings never ring** (e.g. a bot that posts meeting links in advance).
+
+Each user's ring is separate: joining stops it in all the user's apps, not for the other participants. The sound is synthesized with WebAudio, the plugin ships no audio files. Mobile apps do not run plugin webapp code, so they do not ring.
+
+While a meeting rings, a notice floats over any channel or team. It tells who calls, the topic and the channel, and offers **Join**, **Go to meeting** and a mute button:
+
+![Ring notice over another channel](docs/images/ring-notice.png)
+
+The meeting post gets a mute button next to **Join Meeting**: it silences the ring in all the user's apps without joining, like the volume button of a phone. After muting, the post shows how to turn the ring off for good:
+
+![Mute button in the meeting post](docs/images/ring-post-mute.png)
+![Meeting post after muting](docs/images/ring-post-muted.png)
+
+Users turn the ring on or off in **Settings > Jitsi > Ring when someone starts a meeting** (Mattermost 9.11+) or with `/jitsi settings ring true|false`: both change the same setting. When an admin turns the ring off, it is off for everyone.
 
 ## Localization
 

@@ -9,6 +9,20 @@
   "jitsi.minimize": "Minimize",
   "jitsi.move-down": "Move down",
   "jitsi.move-up": "Move up",
+  "jitsi.mute-ring": "Mute the ring",
   "jitsi.open-in-new-tab": "Open in new tab",
-  "jitsi.personal-meeting-id": "Personal Meeting ID (PMI): "
+  "jitsi.personal-meeting-id": "Personal Meeting ID (PMI): ",
+  "jitsi.ring-go-to-meeting": "Go to meeting",
+  "jitsi.ring-join": "Join",
+  "jitsi.ring-muted-hint": "Ring muted. To turn meeting rings off for good: Settings → Jitsi, or send {command}",
+  "jitsi.ring-notice": "{creator} is calling you to a meeting",
+  "jitsi.settings.cancel": "Cancel",
+  "jitsi.settings.edit": "Edit",
+  "jitsi.settings.ring.hint": "A ringtone in direct and group messages and small channels, a short chime in larger ones. To silence a single ring, use the mute button next to Join Meeting. The same as /jitsi settings ring true|false.",
+  "jitsi.settings.ring.off": "Off",
+  "jitsi.settings.ring.off-by-admin": "Off: turned off by the system admin",
+  "jitsi.settings.ring.on": "On",
+  "jitsi.settings.ring.title": "Ring when someone starts a meeting",
+  "jitsi.settings.save": "Save",
+  "jitsi.settings.save-error": "Could not save the setting, please try again."
 }

@@ -26,10 +26,24 @@ const jitsiNameSchemeUUID = "uuid"
 const jitsiNameSchemeMattermost = "mattermost"
 const configChangeEvent = "config_update"
 
+// ringStopEvent tells all clients of a user to stop ringing: the user joined on one of them.
+const ringStopEvent = "ring_stop"
+
 type UserConfig struct {
 	NamingScheme    string `json:"naming_scheme"`
 	Embedded        bool   `json:"embedded"`
 	ShowPrejoinPage bool   `json:"show_prejoin_page"`
+
+	// DisableRing turns off the sound played when someone else starts a meeting.
+	DisableRing bool `json:"disable_ring,omitempty"`
+
+	// RingOnMeetingStart tells the webapp whether to play that sound: the system setting
+	// JitsiRingOnMeetingStart is on, the user has not disabled it and is not listed in
+	// JitsiRingExcludedUsers. It is computed on read.
+	RingOnMeetingStart bool `json:"ring_on_meeting_start"`
+
+	// RingTimeout is how long, in seconds, the ringtone plays (JitsiRingTimeout). Computed on read.
+	RingTimeout int `json:"ring_timeout,omitempty"`
 }
 
 type Plugin struct {
@@ -377,12 +391,29 @@ func (p *Plugin) startMeeting(user *model.User, channel *model.Channel, meetingI
 		},
 		RootId: rootID,
 	}
+	if channel.Type == model.ChannelTypeOpen || channel.Type == model.ChannelTypePrivate {
+		post.AddProp("ring_in_channel", p.ringInChannel(channel.Id))
+	}
 
 	if _, err := p.API.CreatePost(post); err != nil {
 		return "", err
 	}
 
 	return meetingID, nil
+}
+
+// ringInChannel tells the webapp whether a meeting in a public or private channel rings like
+// a direct message (the channel has at most JitsiRingMaxChannelMembers members) or only chimes.
+func (p *Plugin) ringInChannel(channelID string) bool {
+	limit := p.getConfiguration().JitsiRingMaxChannelMembers
+	if limit <= 0 {
+		return true
+	}
+	stats, appErr := p.API.GetChannelStats(channelID)
+	if appErr != nil || stats == nil {
+		return false
+	}
+	return stats.MemberCount <= int64(limit)
 }
 
 // MarshalBinary default marshaling to JSON.
@@ -512,25 +543,63 @@ func (p *Plugin) getUserConfig(userID string) (*UserConfig, error) {
 		return nil, appErr
 	}
 
-	if data == nil {
-		return &UserConfig{
-			Embedded:        p.getConfiguration().JitsiEmbedded,
-			NamingScheme:    p.getConfiguration().JitsiNamingScheme,
-			ShowPrejoinPage: p.getConfiguration().JitsiPrejoinPage,
-		}, nil
+	conf := p.getConfiguration()
+	userConfig := UserConfig{
+		Embedded:        conf.JitsiEmbedded,
+		NamingScheme:    conf.JitsiNamingScheme,
+		ShowPrejoinPage: conf.JitsiPrejoinPage,
+	}
+	if data != nil {
+		if err := json.Unmarshal(data, &userConfig); err != nil {
+			return nil, err
+		}
 	}
 
-	var userConfig UserConfig
-	err := json.Unmarshal(data, &userConfig)
-	if err != nil {
-		return nil, err
-	}
+	userConfig.RingOnMeetingStart = conf.JitsiRingOnMeetingStart && !userConfig.DisableRing && !p.isRingExcluded(userID)
+	userConfig.RingTimeout = conf.GetRingTimeout()
 
 	return &userConfig, nil
 }
 
+// MessageWillBePosted marks meeting posts from accounts listed in JitsiRingSilentSenders as
+// silent, so that a bot or a video conference room that sends meeting links (often in advance)
+// does not ring the recipients. The webapp skips posts with the ring_silent prop.
+func (p *Plugin) MessageWillBePosted(_ *plugin.Context, post *model.Post) (*model.Post, string) {
+	if post == nil || post.Type != "custom_jitsi" || !p.isRingSilentSender(post.UserId) {
+		return nil, ""
+	}
+	post.AddProp("ring_silent", true)
+	return post, ""
+}
+
+// isRingSilentSender reports whether the user is listed in JitsiRingSilentSenders.
+func (p *Plugin) isRingSilentSender(userID string) bool {
+	if strings.TrimSpace(p.getConfiguration().JitsiRingSilentSenders) == "" {
+		return false
+	}
+	user, appErr := p.API.GetUser(userID)
+	if appErr != nil || user == nil {
+		return false
+	}
+	return p.getConfiguration().IsRingSilentSender(user.Username)
+}
+
+// isRingExcluded reports whether the user is listed in JitsiRingExcludedUsers.
+func (p *Plugin) isRingExcluded(userID string) bool {
+	if strings.TrimSpace(p.getConfiguration().JitsiRingExcludedUsers) == "" {
+		return false
+	}
+	user, appErr := p.API.GetUser(userID)
+	if appErr != nil || user == nil {
+		return false
+	}
+	return p.getConfiguration().IsRingExcluded(user.Username)
+}
+
 func (p *Plugin) setUserConfig(userID string, config *UserConfig) error {
-	b, err := json.Marshal(config)
+	stored := *config
+	stored.RingTimeout = 0 // computed on read, not stored
+	b, err := json.Marshal(stored)
 	if err != nil {
 		return err
 	}

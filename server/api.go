@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -41,6 +42,8 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 	switch path := r.URL.Path; path {
 	case "/api/v1/meetings/enrich":
 		p.handleEnrichMeetingJwt(w, r)
+	case "/api/v1/ring/stop":
+		p.handleRingStop(w, r)
 	case "/api/v1/meetings":
 		p.handleStartMeeting(w, r)
 	case "/api/v1/config":
@@ -49,6 +52,27 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		p.handleExternalAPIjs(w, r)
 	default:
 		http.NotFound(w, r)
+	}
+}
+
+// handleRingStop is called when the user joins a meeting: the other apps of the same user
+// (desktop and a browser tab, say) stop ringing too.
+func (p *Plugin) handleRingStop(w http.ResponseWriter, r *http.Request) {
+	userID := r.Header.Get("Mattermost-User-Id")
+	if userID == "" {
+		http.Error(w, "Not authorized", http.StatusUnauthorized)
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	p.API.PublishWebSocketEvent(ringStopEvent, nil, &model.WebsocketBroadcast{UserId: userID})
+
+	w.Header().Set("Content-Type", "application/json")
+	if _, err := w.Write([]byte(`{"status":"OK"}`)); err != nil {
+		mlog.Warn("Unable to write response body", mlog.String("handler", "handleRingStop"), mlog.Err(err))
 	}
 }
 
@@ -67,6 +91,14 @@ func (p *Plugin) handleConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.Method == http.MethodPost {
+		config, err = p.updateUserRingSetting(userID, config, r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+
 	b, err := json.Marshal(config)
 	if err != nil {
 		mlog.Error("Error marshaling the Config to json", mlog.Err(err))
@@ -78,6 +110,25 @@ func (p *Plugin) handleConfig(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		mlog.Warn("Unable to write response body", mlog.String("handler", "handleConfig"), mlog.Err(err))
 	}
+}
+
+// updateUserRingSetting saves the user's choice from the plugin tab of the user settings
+// ({"disable_ring": true|false}), the same value as "/jitsi settings ring", and returns the
+// user config as the webapp reads it. The webapp also loads the config with a POST and an empty
+// body ({}): without disable_ring the request only reads.
+func (p *Plugin) updateUserRingSetting(userID string, config *UserConfig, r *http.Request) (*UserConfig, error) {
+	var req struct {
+		DisableRing *bool `json:"disable_ring"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&req); err != nil || req.DisableRing == nil {
+		return config, nil
+	}
+	config.DisableRing = *req.DisableRing
+	if err := p.setUserConfig(userID, config); err != nil {
+		mlog.Error("Error saving user config", mlog.Err(err))
+		return nil, errors.New("unable to save the setting")
+	}
+	return p.getUserConfig(userID)
 }
 
 func (p *Plugin) handleExternalAPIjs(w http.ResponseWriter, r *http.Request) {

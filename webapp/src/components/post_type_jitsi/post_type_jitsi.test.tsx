@@ -1,11 +1,16 @@
 import * as React from 'react';
 import {jest, describe, expect, it} from '@jest/globals';
 import {shallow} from 'enzyme';
+import {FormattedMessage} from 'react-intl';
 
 import {Post} from 'mattermost-redux/types/posts';
 
+import {setActiveRinger, Ringer} from 'ring';
+
 import {PostTypeJitsi} from './post_type_jitsi';
 import Constants from 'mattermost-redux/constants/general';
+
+const openNothing = () => null;
 
 describe('PostTypeJitsi', () => {
     const basePost: Post = {
@@ -157,8 +162,9 @@ describe('PostTypeJitsi', () => {
         expect(event.preventDefault).toBeCalled();
     });
 
-    it('should not prevent the default link behavior and should not call the action to open jitsi if embedded is false', () => {
+    it('should open jitsi in a new window with the user display name and not call the action if embedded is false', () => {
         defaultProps.actions.openJitsiMeeting.mockClear();
+        const open = jest.spyOn(window, 'open').mockImplementation(openNothing);
         const props = {
             ...defaultProps,
             meetingEmbedded: false
@@ -168,6 +174,67 @@ describe('PostTypeJitsi', () => {
         const event = {preventDefault: jest.fn()};
         wrapper.find('a.btn-primary').simulate('click', event);
         expect(defaultProps.actions.openJitsiMeeting).not.toBeCalled();
-        expect(event.preventDefault).not.toBeCalled();
+        expect(event.preventDefault).toBeCalled();
+        expect(open).toBeCalledWith(
+            'http://test-meeting-link/test?jwt=xxxxxxxxxxxx#config.callDisplayName=%22Test%20topic%22&userInfo.displayName=%22firstLast%22',
+            '_blank',
+            'noopener,noreferrer'
+        );
+        open.mockRestore();
+    });
+
+    it('should stop the ring on a middle click or the context menu without changing the link behavior', () => {
+        for (const eventName of ['auxclick', 'contextmenu']) {
+            const stop = jest.fn();
+            const notify = jest.fn();
+            setActiveRinger({stop, ringingPostId: () => null} as unknown as Ringer, notify);
+            const wrapper = shallow(<PostTypeJitsi {...defaultProps}/>);
+            const links = wrapper.find('a');
+            for (let i = 0; i < links.length; i++) {
+                const event = {preventDefault: jest.fn()};
+                links.at(i).simulate(eventName, event);
+                expect(event.preventDefault).not.toBeCalled();
+            }
+            expect(stop).toHaveBeenCalledTimes(links.length);
+            expect(notify).toHaveBeenCalledTimes(links.length);
+            setActiveRinger(null);
+        }
+    });
+
+    it('should show the mute button only while this meeting rings and stop the ring without joining', () => {
+        let ringing: string | null = 'other-post';
+        const stop = jest.fn(() => {
+            ringing = null;
+        });
+        const notify = jest.fn();
+        setActiveRinger({stop, ringingPostId: () => ringing} as unknown as Ringer, notify);
+        const muteMessage = (w: any) => w.find(FormattedMessage).filterWhere((m: any) => m.prop('id') === 'jitsi.mute-ring');
+
+        let wrapper = shallow(<PostTypeJitsi {...defaultProps}/>);
+        expect(muteMessage(wrapper).exists()).toBe(false);
+
+        ringing = 'test';
+        wrapper = shallow(<PostTypeJitsi {...defaultProps}/>);
+        const button = muteMessage(wrapper).renderProp('children')('Mute the ring');
+        expect(button.find('button').prop('title')).toBe('Mute the ring');
+        const event = {preventDefault: jest.fn()};
+        button.find('button').simulate('click', event);
+        expect(stop).toHaveBeenCalledTimes(1);
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(actions.openJitsiMeeting).not.toBeCalled();
+
+        wrapper.update();
+        expect(muteMessage(wrapper).exists()).toBe(false);
+        expect(wrapper.find(FormattedMessage).filterWhere((m: any) => m.prop('id') === 'jitsi.ring-muted-hint').exists()).toBe(true);
+        setActiveRinger(null);
+    });
+
+    it('should not put the user display name in the link that can be copied', () => {
+        const wrapper = shallow(<PostTypeJitsi {...defaultProps}/>);
+        const links = wrapper.find('a');
+        expect(links.length).toBeGreaterThan(0);
+        for (let i = 0; i < links.length; i++) {
+            expect(links.at(i).prop('href')).not.toContain('userInfo.displayName');
+        }
     });
 });
