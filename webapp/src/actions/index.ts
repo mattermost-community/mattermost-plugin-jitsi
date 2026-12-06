@@ -81,6 +81,21 @@ export function loadConfig(): ActionFunc {
     };
 }
 
+export function saveRingSetting(disableRing: boolean): ActionFunc {
+    return async (dispatch: DispatchFunc): Promise<ActionResult> => {
+        try {
+            const data = await Client.saveRingSetting(disableRing);
+            dispatch({
+                type: ActionTypes.CONFIG_RECEIVED,
+                data
+            });
+            return {data};
+        } catch (error) {
+            return {error};
+        }
+    };
+}
+
 export function openJitsiMeeting(post: Post | null, jwt: string | null): ActionFunc {
     return (dispatch: DispatchFunc): ActionResult => {
         dispatch({

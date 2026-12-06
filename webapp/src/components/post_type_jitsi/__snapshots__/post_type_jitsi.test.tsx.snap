@@ -63,7 +63,9 @@ exports[`PostTypeJitsi should render a post if the post type is not null, and sh
           />
           <a
             href="http://test-meeting-link/test?jwt=xxxxxxxxxxxx#config.callDisplayName=%22Test%20topic%22"
+            onAuxClick={[Function]}
             onClick={[Function]}
+            onContextMenu={[Function]}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -81,11 +83,21 @@ exports[`PostTypeJitsi should render a post if the post type is not null, and sh
               }
             }
           >
-            <div>
+            <div
+              style={
+                Object {
+                  "alignItems": "stretch",
+                  "display": "flex",
+                  "gap": "8px",
+                }
+              }
+            >
               <a
                 className="btn btn-lg btn-primary"
                 href="http://test-meeting-link/test?jwt=xxxxxxxxxxxx#config.callDisplayName=%22Test%20topic%22"
+                onAuxClick={[Function]}
                 onClick={[Function]}
+                onContextMenu={[Function]}
                 rel="noopener noreferrer"
                 style={
                   Object {
@@ -208,7 +220,9 @@ exports[`PostTypeJitsi should render a post without token if there is no jwt tok
           />
           <a
             href="http://test-meeting-link/test#config.callDisplayName=%22Test%20topic%22"
+            onAuxClick={[Function]}
             onClick={[Function]}
+            onContextMenu={[Function]}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -226,11 +240,21 @@ exports[`PostTypeJitsi should render a post without token if there is no jwt tok
               }
             }
           >
-            <div>
+            <div
+              style={
+                Object {
+                  "alignItems": "stretch",
+                  "display": "flex",
+                  "gap": "8px",
+                }
+              }
+            >
               <a
                 className="btn btn-lg btn-primary"
                 href="http://test-meeting-link/test#config.callDisplayName=%22Test%20topic%22"
+                onAuxClick={[Function]}
                 onClick={[Function]}
+                onContextMenu={[Function]}
                 rel="noopener noreferrer"
                 style={
                   Object {
@@ -339,7 +363,9 @@ exports[`PostTypeJitsi should render the a different subtitle if the meeting is 
           />
           <a
             href="http://test-meeting-link/test?jwt=xxxxxxxxxxxx#config.callDisplayName=%22Test%20topic%22"
+            onAuxClick={[Function]}
             onClick={[Function]}
+            onContextMenu={[Function]}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -357,11 +383,21 @@ exports[`PostTypeJitsi should render the a different subtitle if the meeting is 
               }
             }
           >
-            <div>
+            <div
+              style={
+                Object {
+                  "alignItems": "stretch",
+                  "display": "flex",
+                  "gap": "8px",
+                }
+              }
+            >
               <a
                 className="btn btn-lg btn-primary"
                 href="http://test-meeting-link/test?jwt=xxxxxxxxxxxx#config.callDisplayName=%22Test%20topic%22"
+                onAuxClick={[Function]}
                 onClick={[Function]}
+                onContextMenu={[Function]}
                 rel="noopener noreferrer"
                 style={
                   Object {

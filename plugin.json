@@ -90,6 +90,41 @@
                 "default": 30
             },
             {
+                "key": "JitsiRingOnMeetingStart",
+                "display_name": "Ring when a meeting starts:",
+                "type": "bool",
+                "help_text": "When true, the desktop and web apps play a sound when someone else starts a meeting: a ringtone (until the user clicks **Join Meeting** or the ring duration passes) in direct and group messages and in channels up to the member limit below, a short chime in larger channels. Each user's ring is separate: one user joining does not stop it for others. Muted channels and users in Do Not Disturb or Out of Office status are not notified. Mobile apps are not supported.",
+                "default": true
+            },
+            {
+                "key": "JitsiRingTimeout",
+                "display_name": "Ring duration (seconds):",
+                "type": "number",
+                "help_text": "How long the ringtone plays in direct and group messages if the user does not click **Join Meeting**. From 5 to 600 seconds.",
+                "default": 60
+            },
+            {
+                "key": "JitsiRingMaxChannelMembers",
+                "display_name": "Ring in channels with at most this many members:",
+                "type": "number",
+                "help_text": "Meetings in public and private channels with more members than this only play a short chime. 0 means no limit: every channel rings. Direct and group messages always ring.",
+                "default": 50
+            },
+            {
+                "key": "JitsiRingExcludedUsers",
+                "display_name": "Users who never hear the ring:",
+                "type": "text",
+                "help_text": "Usernames, separated by commas or spaces, that never hear the ringtone or the chime, for example accounts of video conference rooms that receive meeting links in advance. Other users are not affected, including in group messages with these accounts.",
+                "default": ""
+            },
+            {
+                "key": "JitsiRingSilentSenders",
+                "display_name": "Accounts whose meetings never ring:",
+                "type": "text",
+                "help_text": "Usernames, separated by commas or spaces, whose meetings ring nobody: the meeting post appears as usual, without the ringtone or the chime. For example a bot or an integration that posts meeting links in advance. These accounts still hear meetings started by others, unless they are also listed above.",
+                "default": ""
+            },
+            {
                 "key": "JitsiCompatibilityMode",
                 "display_name": "Enable Compatibility Mode:",
                 "type": "bool",

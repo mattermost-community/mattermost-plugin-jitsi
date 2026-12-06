@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/url"
 	"reflect"
+	"strings"
+	"unicode"
 
 	"github.com/mattermost/mattermost/server/public/model"
 	"github.com/mattermost/mattermost/server/public/pluginapi/experimental/bot/logger"
@@ -26,15 +28,69 @@ import (
 // If you add non-reference types to your configuration struct, be sure to rewrite Clone as a deep
 // copy appropriate for your types.
 type configuration struct {
-	JitsiURL               string
-	JitsiAppID             string
-	JitsiAppSecret         string
-	JitsiNamingScheme      string
-	JitsiLinkValidTime     int
-	JitsiJWT               bool
-	JitsiEmbedded          bool
-	JitsiCompatibilityMode bool
-	JitsiPrejoinPage       bool
+	JitsiURL                   string
+	JitsiAppID                 string
+	JitsiAppSecret             string
+	JitsiNamingScheme          string
+	JitsiLinkValidTime         int
+	JitsiJWT                   bool
+	JitsiEmbedded              bool
+	JitsiCompatibilityMode     bool
+	JitsiPrejoinPage           bool
+	JitsiRingOnMeetingStart    bool
+	JitsiRingTimeout           int
+	JitsiRingMaxChannelMembers int
+	JitsiRingExcludedUsers     string
+	JitsiRingSilentSenders     string
+}
+
+const (
+	defaultRingTimeout = 60
+	minRingTimeout     = 5
+	maxRingTimeout     = 600
+)
+
+// GetRingTimeout returns the ring duration in seconds, falling back to the default when the
+// setting is unset and keeping it within sane bounds.
+func (c *configuration) GetRingTimeout() int {
+	switch {
+	case c.JitsiRingTimeout <= 0:
+		return defaultRingTimeout
+	case c.JitsiRingTimeout < minRingTimeout:
+		return minRingTimeout
+	case c.JitsiRingTimeout > maxRingTimeout:
+		return maxRingTimeout
+	}
+	return c.JitsiRingTimeout
+}
+
+// IsRingExcluded reports whether the username is listed in JitsiRingExcludedUsers: the user never
+// hears the ring.
+func (c *configuration) IsRingExcluded(username string) bool {
+	return usernameListed(c.JitsiRingExcludedUsers, username)
+}
+
+// IsRingSilentSender reports whether the username is listed in JitsiRingSilentSenders: meetings
+// this account starts or posts ring nobody.
+func (c *configuration) IsRingSilentSender(username string) bool {
+	return usernameListed(c.JitsiRingSilentSenders, username)
+}
+
+// usernameListed reports whether the username is in a list of usernames separated by commas,
+// semicolons or spaces, with or without a leading @, ignoring case.
+func usernameListed(list, username string) bool {
+	username = strings.ToLower(strings.TrimSpace(username))
+	if username == "" {
+		return false
+	}
+	for _, name := range strings.FieldsFunc(list, func(r rune) bool {
+		return r == ',' || r == ';' || unicode.IsSpace(r)
+	}) {
+		if strings.ToLower(strings.TrimPrefix(name, "@")) == username {
+			return true
+		}
+	}
+	return false
 }
 
 const publicJitsiServerURL = "https://meet.jit.si"
