@@ -1,5 +1,6 @@
 {
     "id": "jitsi",
+    "version": "2.1.1-RSA",
     "name": "Jitsi",
     "description": "Jitsi audio and video conferencing plugin for Mattermost.",
     "homepage_url": "https://github.com/mattermost/mattermost-plugin-jitsi",
@@ -73,13 +74,13 @@
                 "key": "JitsiAppID",
                 "display_name": "App ID for JWT Authentication:",
                 "type": "text",
-                "help_text": "(Optional) The app ID used for authentication by the Jitsi server and JWT token generator."
+                "help_text": "(Optional) The app ID used for authentication by the Jitsi server and JWT token generator. Used together with an RSA private key (RS256)."
             },
             {
-                "key": "JitsiAppSecret",
-                "display_name": "App Secret for JWT Authentication:",
-                "type": "text",
-                "help_text": "(Optional) The app secret used for authentication by the Jitsi server and JWT token generator.",
+                "key": "JitsiAppPrivateKey",
+                "display_name": "Private Key for JWT Authentication:",
+                "type": "longtext",
+                "help_text": "(Optional) The RSA private key used to sign JWT tokens. It must match the RSA public key registered with your Jitsi server. Paste the full PEM encoded key, including the BEGIN and END lines.",
                 "secret": true
             },
             {

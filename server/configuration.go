@@ -28,7 +28,7 @@ import (
 type configuration struct {
 	JitsiURL               string
 	JitsiAppID             string
-	JitsiAppSecret         string
+	JitsiAppPrivateKey     string
 	JitsiNamingScheme      string
 	JitsiLinkValidTime     int
 	JitsiJWT               bool
@@ -72,8 +72,11 @@ func (c *configuration) IsValid() error {
 		if len(c.JitsiAppID) == 0 {
 			return fmt.Errorf("error no Jitsi app ID was provided to use with JWT")
 		}
-		if len(c.JitsiAppSecret) == 0 {
-			return fmt.Errorf("error no Jitsi app secret provided to use with JWT")
+		if len(c.JitsiAppPrivateKey) == 0 {
+			return fmt.Errorf("error no Jitsi app private key provided to use with JWT")
+		}
+		if _, err := parsePrivateKey(c.JitsiAppPrivateKey); err != nil {
+			return fmt.Errorf("error invalid Jitsi app private key provided to use with JWT")
 		}
 		if c.JitsiLinkValidTime < 1 {
 			c.JitsiLinkValidTime = 30

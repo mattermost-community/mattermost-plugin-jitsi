@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
 	"encoding/json"
 	"path/filepath"
 	"strings"
@@ -15,24 +17,40 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func testPrivateKey(t *testing.T) *rsa.PrivateKey {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.Nil(t, err)
+	return key
+}
+
 func TestVerifyJwt(t *testing.T) {
-	testToken := "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.mpHl842O7xEZjgQ8CyX8xYLDoEORGVMnAxULkW-u8Ek"
-	t.Run("bad secret should fail", func(t *testing.T) {
-		claims, err := verifyJwt("bad-secret", testToken)
+	key := testPrivateKey(t)
+	claims := Claims{}
+	claims.Subject = "1234567890"
+	claims.IssuedAt = jwt.NewNumericDate(time.Unix(1516239022, 0))
+
+	token, err := signClaims(key, &claims)
+	require.Nil(t, err)
+
+	t.Run("wrong key should fail", func(t *testing.T) {
+		otherKey := testPrivateKey(t)
+		result, err := verifyJwt(&otherKey.PublicKey, token)
 		require.NotNil(t, err)
-		require.Nil(t, claims)
+		require.Nil(t, result)
 	})
-	t.Run("right secret should work", func(t *testing.T) {
-		claims, err := verifyJwt("test-secret", testToken)
+	t.Run("right key should work", func(t *testing.T) {
+		result, err := verifyJwt(&key.PublicKey, token)
 		require.Nil(t, err)
-		require.Equal(t, "1234567890", claims.Subject)
-		issuedAt, err := claims.IssuedAt.MarshalJSON()
+		require.Equal(t, "1234567890", result.Subject)
+		issuedAt, err := result.IssuedAt.MarshalJSON()
 		require.Nil(t, err)
 		require.Equal(t, "1516239022", string(issuedAt))
 	})
 }
 
 func TestSignClaims(t *testing.T) {
+	key := testPrivateKey(t)
 	claims := Claims{}
 	claims.Issuer = "test"
 	claims.Audience = []string{"test-app-id"}
@@ -40,10 +58,10 @@ func TestSignClaims(t *testing.T) {
 	claims.Subject = "test"
 	claims.Room = "test"
 
-	token, err := signClaims("test-secret", &claims)
+	token, err := signClaims(key, &claims)
 	require.Nil(t, err)
 
-	newClaims, err := verifyJwt("test-secret", token)
+	newClaims, err := verifyJwt(&key.PublicKey, token)
 	require.Nil(t, err)
 	require.Equal(t, &claims, newClaims)
 }

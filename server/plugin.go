@@ -1,7 +1,10 @@
 package main
 
 import (
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -121,10 +124,32 @@ type Claims struct {
 	Room    string  `json:"room,omitempty"`
 }
 
-func verifyJwt(secret string, jwtToken string) (*Claims, error) {
-	verifier, err := jwt.NewVerifierHS(jwt.HS256, []byte(secret))
+func parsePrivateKey(privateKey string) (*rsa.PrivateKey, error) {
+	block, _ := pem.Decode([]byte(privateKey))
+	if block == nil {
+		return nil, errors.New("failed to decode private key PEM block")
+	}
+
+	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 	if err != nil {
-		mlog.Error("Error generating new HS256 signer", mlog.Err(err))
+		key, err = x509.ParsePKCS1PrivateKey(block.Bytes)
+		if err != nil {
+			mlog.Error("Error parsing RSA private key", mlog.Err(err))
+			return nil, err
+		}
+	}
+
+	rsaKey, ok := key.(*rsa.PrivateKey)
+	if !ok {
+		return nil, errors.New("private key is not an RSA key")
+	}
+	return rsaKey, nil
+}
+
+func verifyJwt(key *rsa.PublicKey, jwtToken string) (*Claims, error) {
+	verifier, err := jwt.NewVerifierRS(jwt.RS256, key)
+	if err != nil {
+		mlog.Error("Error generating new RS256 verifier", mlog.Err(err))
 		return nil, err
 	}
 
@@ -142,10 +167,10 @@ func verifyJwt(secret string, jwtToken string) (*Claims, error) {
 	return &claims, nil
 }
 
-func signClaims(secret string, claims *Claims) (string, error) {
-	signer, err := jwt.NewSignerHS(jwt.HS256, []byte(secret))
+func signClaims(key *rsa.PrivateKey, claims *Claims) (string, error) {
+	signer, err := jwt.NewSignerRS(jwt.RS256, key)
 	if err != nil {
-		mlog.Error("Error generating new HS256 signer", mlog.Err(err))
+		mlog.Error("Error generating new RS256 signer", mlog.Err(err))
 		return "", errors.New("internal error")
 	}
 	builder := jwt.NewBuilder(signer)
@@ -178,10 +203,13 @@ func (p *Plugin) deleteEphemeralPost(userID, postID string) {
 }
 
 func (p *Plugin) updateJwtUserInfo(jwtToken string, user *model.User) (string, error) {
-	secret := p.getConfiguration().JitsiAppSecret
+	privateKey, err := parsePrivateKey(p.getConfiguration().JitsiAppPrivateKey)
+	if err != nil {
+		return "", err
+	}
 	sanitizedUser := user.DeepCopy()
 
-	claims, err := verifyJwt(secret, jwtToken)
+	claims, err := verifyJwt(&privateKey.PublicKey, jwtToken)
 	if err != nil {
 		return "", err
 	}
@@ -206,7 +234,7 @@ func (p *Plugin) updateJwtUserInfo(jwtToken string, user *model.User) (string, e
 
 	claims.Context = newContext
 
-	return signClaims(secret, claims)
+	return signClaims(privateKey, claims)
 }
 
 func (p *Plugin) startMeeting(user *model.User, channel *model.Channel, meetingID string, meetingTopic string, _ bool, rootID string) (string, error) {
@@ -275,6 +303,10 @@ func (p *Plugin) startMeeting(user *model.User, channel *model.Channel, meetingI
 
 	if JWTMeeting {
 		// Error check is done in configuration.IsValid()
+		privateKey, err := parsePrivateKey(p.getConfiguration().JitsiAppPrivateKey)
+		if err != nil {
+			return "", err
+		}
 		jURL, _ := url.Parse(p.getConfiguration().GetJitsiURL())
 
 		meetingLinkValidUntil = time.Now().Add(time.Duration(p.getConfiguration().JitsiLinkValidTime) * time.Minute)
@@ -287,7 +319,7 @@ func (p *Plugin) startMeeting(user *model.User, channel *model.Channel, meetingI
 		claims.Room = meetingID
 
 		var err2 error
-		jwtToken, err2 = signClaims(p.getConfiguration().JitsiAppSecret, &claims)
+		jwtToken, err2 = signClaims(privateKey, &claims)
 		if err2 != nil {
 			return "", err2
 		}
