@@ -246,4 +246,22 @@ describe('Conference', () => {
             }
         }, 210);
     });
+
+    it('should not throw when closing before the Jitsi interface is initialized', (done) => {
+        defaultProps.actions.openJitsiMeeting.mockClear();
+        const wrapper = shallow(
+            <Conference {...defaultProps}/>
+        );
+        const instance = wrapper.instance() as Conference;
+        expect(instance.api).toBeUndefined();
+        expect(() => instance.close()).not.toThrow();
+        setTimeout(() => {
+            expect(defaultProps.actions.openJitsiMeeting).toBeCalledTimes(1);
+            expect(defaultProps.actions.openJitsiMeeting).toBeCalledWith(null, null);
+
+            if (done) {
+                done();
+            }
+        }, 210);
+    });
 });
