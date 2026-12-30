@@ -65,7 +65,11 @@ export default class Conference extends React.PureComponent<Props, State> {
 
     escFunction = (event: any) => {
         // '27' == escape key
-        if (event.keyCode === 27) {
+        // Only close the meeting when it is actually active. The handler is bound to
+        // the whole document, so any Esc press (e.g. closing an image preview) would
+        // otherwise call close() while this.api is still undefined (Jitsi iframe not
+        // yet initialized) or after the meeting post has been cleared.
+        if (event.keyCode === 27 && this.api && this.props.post) {
             this.close();
         }
     };
@@ -187,7 +191,9 @@ export default class Conference extends React.PureComponent<Props, State> {
     }
 
     close = () => {
-        this.api.executeCommand('hangup');
+        if (this.api) {
+            this.api.executeCommand('hangup');
+        }
         setTimeout(() => {
             this.props.actions.openJitsiMeeting(null, null);
             this.props.actions.setUserStatus(this.props.currentUser.id, Constants.ONLINE);
